@@ -13,6 +13,7 @@ BODY_SECTIONS = (
     "Not verified",
     "Left out",
 )
+REQUIRED_SECTIONS = BODY_SECTIONS[:4]
 SIZE_WARNING = 200
 SIZE_CAP = 300
 LOCKFILES = {"pnpm-lock.yaml", "package-lock.json", "yarn.lock", "uv.lock"}
@@ -54,11 +55,12 @@ def body_sections(pr: PullRequest, rules_since: date) -> CheckResult:
     if pr.created < rules_since:
         return CheckResult(Status.NOT_APPLICABLE)
     found = [m.strip().lower() for m in re.findall(r"^##[ \t]+(.+)$", pr.body, re.MULTILINE)]
-    missing = [s for s in BODY_SECTIONS if s.lower() not in found]
+    missing = [s for s in REQUIRED_SECTIONS if s.lower() not in found]
     if missing:
         return CheckResult(Status.FAIL, "missing: " + ", ".join(missing))
-    order = [h for h in found if h in {s.lower() for s in BODY_SECTIONS}]
-    if order != [s.lower() for s in BODY_SECTIONS]:
+    known = [s.lower() for s in BODY_SECTIONS]
+    order = [h for h in found if h in known]
+    if order != sorted(set(order), key=known.index):
         return CheckResult(Status.FAIL, "out of order")
     return CheckResult(Status.PASS)
 

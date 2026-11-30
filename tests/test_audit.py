@@ -1,7 +1,7 @@
 from datetime import date
 
 from mcstack_audit.application import audit_prs
-from mcstack_audit.domain import BODY_SECTIONS, ChangedFile, PullRequest
+from mcstack_audit.domain import BODY_SECTIONS, REQUIRED_SECTIONS, ChangedFile, PullRequest
 from mcstack_audit.html_report import render
 
 RULES_SINCE = date(2026, 11, 16)
@@ -26,21 +26,28 @@ def run(*prs: PullRequest):
     return report, [{name: r.status.value for name, r in row.results.items()} for row in report.rows]
 
 
-def test_full_body_passes_and_stack_section_is_optional():
-    _, rows = run(pr(body=FULL_BODY), pr(body=FULL_BODY.replace("## Stack", "")))
-    assert [r["Body sections"] for r in rows] == ["pass", "pass"]
+def test_full_body_passes_and_only_four_sections_are_required():
+    required_only = "\n".join(f"## {s}\ntext" for s in REQUIRED_SECTIONS)
+    _, rows = run(pr(body=FULL_BODY), pr(body=FULL_BODY.replace("## Stack", "")), pr(body=required_only))
+    assert [r["Body sections"] for r in rows] == ["pass", "pass", "pass"]
 
 
 def test_missing_sections_fail_and_are_listed():
     report, rows = run(pr(body="## Why\nx\n## What changed\ny"))
     assert rows[0]["Body sections"] == "fail"
-    assert report.rows[0].results["Body sections"].detail.startswith("missing: Definition of done, How to review")
+    assert report.rows[0].results["Body sections"].detail == "missing: Definition of done, How to review"
 
 
 def test_sections_out_of_order_fail():
     body = FULL_BODY.replace("## Why", "## Swap").replace("## Left out", "## Why").replace("## Swap", "## Left out")
     report, rows = run(pr(body=body))
     assert rows[0]["Body sections"] == "fail"
+    assert report.rows[0].results["Body sections"].detail == "out of order"
+
+
+def test_optional_section_out_of_place_fails():
+    body = "## Why\nx\n## Left out\nnone\n## What changed\nx\n## Definition of done\nx\n## How to review\nx"
+    report, _ = run(pr(body=body))
     assert report.rows[0].results["Body sections"].detail == "out of order"
 
 
