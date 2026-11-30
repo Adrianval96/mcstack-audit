@@ -13,7 +13,8 @@ BODY_SECTIONS = (
     "Not verified",
     "Left out",
 )
-SIZE_CAP = 200
+SIZE_WARNING = 200
+SIZE_CAP = 300
 LOCKFILES = {"pnpm-lock.yaml", "package-lock.json", "yarn.lock", "uv.lock"}
 GENERATED_PATHS = ("src/payload-types.ts",)
 GENERATED_NAMES = {"importMap.js"}
@@ -22,6 +23,7 @@ TASK_SUFFIX = re.compile(r"\((#\d+|[A-Za-z0-9][\w.-]*)(, \d+/\d+)?\)\s*$")
 
 class Status(StrEnum):
     PASS = "pass"
+    WARN = "warn"
     FAIL = "fail"
     NOT_APPLICABLE = "n/a"
 
@@ -80,5 +82,8 @@ def counted_additions(pr: PullRequest) -> int:
 
 def size(pr: PullRequest) -> CheckResult:
     added = counted_additions(pr)
-    status = Status.PASS if added < SIZE_CAP else Status.FAIL
-    return CheckResult(status, f"{added} counted lines")
+    if added <= SIZE_WARNING:
+        return CheckResult(Status.PASS, f"{added} counted lines")
+    if added <= SIZE_CAP:
+        return CheckResult(Status.WARN, f"{added} counted lines: How to review must say why it can't be thinner")
+    return CheckResult(Status.FAIL, f"{added} counted lines: over {SIZE_CAP}, only for a step that can't be split thinner")
