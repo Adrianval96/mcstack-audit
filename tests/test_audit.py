@@ -1,7 +1,7 @@
 from datetime import date
 
 from mcstack_audit.application import audit_prs
-from mcstack_audit.domain import PullRequest
+from mcstack_audit.domain import ChangedFile, PullRequest
 from mcstack_audit.html_report import render
 
 
@@ -13,8 +13,8 @@ class InMemoryPullRequests:
         return [pr for pr in self.prs if pr.merged >= since]
 
 
-def pr(number=1, title="[Add] Thing (B5)", merged=date(2026, 11, 18)):
-    return PullRequest(number=number, title=title, merged=merged)
+def pr(number=1, title="[Add] Thing (B5)", merged=date(2026, 11, 18), files=(ChangedFile("src/a.ts", 10),)):
+    return PullRequest(number=number, title=title, merged=merged, files=tuple(files))
 
 
 def run(*prs: PullRequest):
@@ -29,6 +29,19 @@ def test_task_id_suffixes():
     assert [r["Task ID"] for r in rows] == ["pass"] * 4 + ["fail"] * 3
 
 
+def test_size_counts_only_reviewed_lines():
+    excluded = [ChangedFile(p, 900) for p in (
+        "pnpm-lock.yaml", "apps/web/package-lock.json", "yarn.lock", "uv.lock",
+        "src/migrations/2026_add.ts", "src/payload-types.ts", "src/app/(payload)/admin/importMap.js")]
+    report, rows = run(
+        pr(number=1, files=excluded),
+        pr(number=2, files=[*excluded, ChangedFile("src/a.ts", 199)]),
+        pr(number=3, files=[ChangedFile("src/a.ts", 150), ChangedFile("tests/a.test.ts", 50)]),
+    )
+    assert [r["Size"] for r in rows] == ["pass", "pass", "fail"]
+    assert [row.added for row in report.rows] == [0, 199, 200]
+
+
 def test_totals_and_merge_window():
     report, _ = run(pr(number=2, title="no id"), pr(number=1), pr(number=9, merged=date(2026, 11, 2)))
     assert [row.pr.number for row in report.rows] == [1, 2]
@@ -40,3 +53,4 @@ def test_html_report_lists_rows_and_totals_escaped():
     html = render(report)
     assert "#42" in html and "&lt;b&gt;bold&lt;/b&gt;" in html
     assert "Task ID: 1 pass, 0 fail, 0 n/a" in html
+    assert "Size: 1 pass, 0 fail, 0 n/a" in html

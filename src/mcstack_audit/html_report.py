@@ -13,7 +13,7 @@ def render(report: AuditReport) -> str:
     )
     rows = "".join(
         f"<tr><td>#{row.pr.number}</td><td>{escape(row.pr.title)}</td>"
-        f"<td>{row.pr.merged.isoformat()}</td>"
+        f"<td>{row.pr.merged.isoformat()}</td><td>{row.added}</td>"
         + "".join(
             f'<td class="{r.status.value.replace("/", "")}">{r.status.value}<small>{escape(r.detail)}</small></td>'
             for r in row.results.values()
@@ -21,7 +21,7 @@ def render(report: AuditReport) -> str:
         + "</tr>"
         for row in report.rows
     )
-    header = "".join(f"<th>{name}</th>" for name in ("PR", "Title", "Merged", *report.totals))
+    header = "".join(f"<th>{name}</th>" for name in ("PR", "Title", "Merged", "Added", *report.totals))
     title = f"mcstack PR audit: {escape(report.repo)} since {report.since.isoformat()}"
     return (
         f'<!doctype html><html><head><meta charset="utf-8"><title>{title}</title>'

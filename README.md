@@ -21,6 +21,7 @@ GITHUB_TOKEN=... audit prs --repo OWNER/NAME --since 2026-11-12 --out report.htm
 Each PR is checked against mcstack `rules/pull-requests.md`:
 
 - **Task ID:** the title ends with the task in parentheses, e.g. `(SHOP-09k-b)`, `(#123)` or `(SHOP-09k-b, 2/3)`.
+- **Size:** under 200 added lines, not counting migrations, lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `uv.lock`) and generated files (`src/payload-types.ts`, `importMap.js`).
 
 The report holds PR titles and dates. Don't commit it.
 
