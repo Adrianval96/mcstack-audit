@@ -15,7 +15,7 @@ def main() -> None:
     if not token:
         sys.exit("audit: set GITHUB_TOKEN to a token that can read the repo's pull requests")
     try:
-        report = audit_prs(GitHubPullRequests(token), args.repo, args.since)
+        report = audit_prs(GitHubPullRequests(token), args.repo, args.since, args.body_rules_since)
     except urllib.error.HTTPError as error:
         sys.exit(f"audit: GitHub API returned {error.code} for {error.url}")
     except urllib.error.URLError as error:

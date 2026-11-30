@@ -3,6 +3,17 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
+BODY_SECTIONS = (
+    "Why",
+    "What changed",
+    "Definition of done",
+    "How to review",
+    "How to test",
+    "Tests",
+    "Not verified",
+    "Left out",
+)
+REQUIRED_SECTIONS = BODY_SECTIONS[:4]
 SIZE_WARNING = 200
 SIZE_CAP = 300
 LOCKFILES = {"pnpm-lock.yaml", "package-lock.json", "yarn.lock", "uv.lock"}
@@ -15,6 +26,7 @@ class Status(StrEnum):
     PASS = "pass"
     WARN = "warn"
     FAIL = "fail"
+    NOT_APPLICABLE = "n/a"
 
 
 @dataclass(frozen=True)
@@ -27,6 +39,8 @@ class ChangedFile:
 class PullRequest:
     number: int
     title: str
+    body: str
+    created: date
     merged: date
     files: tuple[ChangedFile, ...]
 
@@ -35,6 +49,20 @@ class PullRequest:
 class CheckResult:
     status: Status
     detail: str = ""
+
+
+def body_sections(pr: PullRequest, rules_since: date) -> CheckResult:
+    if pr.created < rules_since:
+        return CheckResult(Status.NOT_APPLICABLE)
+    found = [m.strip().lower() for m in re.findall(r"^##[ \t]+(.+)$", pr.body, re.MULTILINE)]
+    missing = [s for s in REQUIRED_SECTIONS if s.lower() not in found]
+    if missing:
+        return CheckResult(Status.FAIL, "missing: " + ", ".join(missing))
+    known = [s.lower() for s in BODY_SECTIONS]
+    order = [h for h in found if h in known]
+    if order != sorted(set(order), key=known.index):
+        return CheckResult(Status.FAIL, "out of order")
+    return CheckResult(Status.PASS)
 
 
 def task_id(pr: PullRequest) -> CheckResult:

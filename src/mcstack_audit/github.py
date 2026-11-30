@@ -27,6 +27,8 @@ class GitHubPullRequests:
         return PullRequest(
             number=int(item["number"]),
             title=str(item["title"]),
+            body=str(item["body"] or ""),
+            created=_day(item["created_at"]),
             merged=_day(item["merged_at"]),
             files=tuple(ChangedFile(str(f["filename"]), int(f["additions"])) for f in self._pages(files_url)),
         )
