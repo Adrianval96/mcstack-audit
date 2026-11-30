@@ -35,11 +35,13 @@ def test_size_counts_only_reviewed_lines():
         "src/migrations/2026_add.ts", "src/payload-types.ts", "src/app/(payload)/admin/importMap.js")]
     report, rows = run(
         pr(number=1, files=excluded),
-        pr(number=2, files=[*excluded, ChangedFile("src/a.ts", 199)]),
-        pr(number=3, files=[ChangedFile("src/a.ts", 150), ChangedFile("tests/a.test.ts", 50)]),
+        pr(number=2, files=[*excluded, ChangedFile("src/a.ts", 200)]),
+        pr(number=3, files=[ChangedFile("src/a.ts", 151), ChangedFile("tests/a.test.ts", 50)]),
+        pr(number=4, files=[ChangedFile("src/a.ts", 300)]),
+        pr(number=5, files=[ChangedFile("src/a.ts", 301)]),
     )
-    assert [r["Size"] for r in rows] == ["pass", "pass", "fail"]
-    assert [row.added for row in report.rows] == [0, 199, 200]
+    assert [r["Size"] for r in rows] == ["pass", "pass", "warn", "warn", "fail"]
+    assert [row.added for row in report.rows] == [0, 200, 201, 300, 301]
 
 
 def test_totals_and_merge_window():
@@ -52,5 +54,5 @@ def test_html_report_lists_rows_and_totals_escaped():
     report, _ = run(pr(number=42, title="[Add] <b>bold</b> (B5)"))
     html = render(report)
     assert "#42" in html and "&lt;b&gt;bold&lt;/b&gt;" in html
-    assert "Task ID: 1 pass, 0 fail, 0 n/a" in html
-    assert "Size: 1 pass, 0 fail, 0 n/a" in html
+    assert "Task ID: 1 pass, 0 warn, 0 fail, 0 n/a" in html
+    assert "Size: 1 pass, 0 warn, 0 fail, 0 n/a" in html
