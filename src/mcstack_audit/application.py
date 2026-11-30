@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
-from mcstack_audit.domain import CheckResult, PullRequest, counted_additions, size, task_id
+from mcstack_audit.domain import CheckResult, PullRequest, body_sections, counted_additions, size, task_id
 
 
 class PullRequestSource(Protocol):
@@ -25,8 +25,9 @@ class AuditReport:
     totals: dict[str, Counter[str]]
 
 
-def audit_prs(source: PullRequestSource, repo: str, since: date) -> AuditReport:
+def audit_prs(source: PullRequestSource, repo: str, since: date, body_rules_since: date) -> AuditReport:
     checks = {
+        "Body sections": lambda pr: body_sections(pr, body_rules_since),
         "Task ID": task_id,
         "Size": size,
     }

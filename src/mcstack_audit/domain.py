@@ -3,6 +3,16 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
+BODY_SECTIONS = (
+    "Why",
+    "What changed",
+    "Definition of done",
+    "How to review",
+    "How to test",
+    "Tests",
+    "Not verified",
+    "Left out",
+)
 SIZE_CAP = 200
 LOCKFILES = {"pnpm-lock.yaml", "package-lock.json", "yarn.lock", "uv.lock"}
 GENERATED_PATHS = ("src/payload-types.ts",)
@@ -13,6 +23,7 @@ TASK_SUFFIX = re.compile(r"\((#\d+|[A-Za-z0-9][\w.-]*)(, \d+/\d+)?\)\s*$")
 class Status(StrEnum):
     PASS = "pass"
     FAIL = "fail"
+    NOT_APPLICABLE = "n/a"
 
 
 @dataclass(frozen=True)
@@ -25,6 +36,8 @@ class ChangedFile:
 class PullRequest:
     number: int
     title: str
+    body: str
+    created: date
     merged: date
     files: tuple[ChangedFile, ...]
 
@@ -33,6 +46,19 @@ class PullRequest:
 class CheckResult:
     status: Status
     detail: str = ""
+
+
+def body_sections(pr: PullRequest, rules_since: date) -> CheckResult:
+    if pr.created < rules_since:
+        return CheckResult(Status.NOT_APPLICABLE)
+    found = [m.strip().lower() for m in re.findall(r"^##[ \t]+(.+)$", pr.body, re.MULTILINE)]
+    missing = [s for s in BODY_SECTIONS if s.lower() not in found]
+    if missing:
+        return CheckResult(Status.FAIL, "missing: " + ", ".join(missing))
+    order = [h for h in found if h in {s.lower() for s in BODY_SECTIONS}]
+    if order != [s.lower() for s in BODY_SECTIONS]:
+        return CheckResult(Status.FAIL, "out of order")
+    return CheckResult(Status.PASS)
 
 
 def task_id(pr: PullRequest) -> CheckResult:
